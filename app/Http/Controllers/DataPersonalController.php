@@ -669,7 +669,7 @@ class DataPersonalController extends Controller
 
     $data = $berkas->map(function ($i) {
       return [
-        'url' => 'https://192.168.0.20/RskiSistem24/file-storage/public' . $i->path,
+        'url' => config('storage_server.public_url') . $i->path,
         'name' => $i->nama,
         'ext' => StorageFileHelper::getExtensionFromMimeType($i->ext),
       ];

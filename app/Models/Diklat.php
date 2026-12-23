@@ -11,6 +11,8 @@ class Diklat extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['kunci_presensi'];
+
     protected $casts = [
         'id' => 'integer',
         'gambar' => 'integer',

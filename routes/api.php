@@ -3,11 +3,13 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\BerkasController;
 use App\Http\Controllers\CMSController;
-use App\Http\Controllers\CobaController;
+use App\Http\Controllers\ClientLogController;
 use App\Http\Controllers\CountController;
 use App\Http\Controllers\CutiCotroller;
 use App\Http\Controllers\DataPersonalController;
+use App\Http\Controllers\DeviceTokenController;
 use App\Http\Controllers\DiklatController;
+use App\Http\Controllers\PresensiDiklatController;
 use App\Http\Controllers\GetListController;
 use App\Http\Controllers\IzinController;
 use App\Http\Controllers\JadwalController;
@@ -42,10 +44,11 @@ use Illuminate\Support\Facades\Route;
 // });
 
 Route::post('/login', [LoginController::class, 'login']);
-Route::get('/coba-face', [CobaController::class, 'compareFaces']);
+
+// Tanpa login, karena layar putih bisa muncul sebelum karyawan sempat masuk
+Route::post('/client-log', [ClientLogController::class, 'store'])->middleware('throttle:10,1');
 // Route::post('/check-password-reset', [PasswordResetController::class, 'checktoken']);
 
-Route::get('/cobadownload', [CobaController::class, 'cobadownload']);
 Route::post('/forgot-password-sendOtp', [ForgotPasswordController::class, 'sendOtp']);
 Route::post('/forgot-password-verifyOtp', [ForgotPasswordController::class, 'verifyOtp']);
 Route::post('/reset-password', [PasswordResetController::class, 'resetPassword']);
@@ -144,6 +147,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::get('/get-list-tipecuti', [CutiCotroller::class, 'getalltipecuti']);
 
   Route::post('/get-pengumuman', [GetListController::class, 'getpengumuman']);
+  Route::post('/pengumuman/{id}/baca', [GetListController::class, 'bacapengumuman']);
+
+  //push notification
+  Route::post('/device-token', [DeviceTokenController::class, 'store']);
+  Route::delete('/device-token', [DeviceTokenController::class, 'destroy']);
 
   Route::get('/get-data-karyawan', [DataPersonalController::class, 'getdatakaryawandetail']);
 
@@ -160,6 +168,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::get('/{diklat}/get-detail-diklat', [DiklatController::class, 'getdetail']);
 
   Route::post('/join-diklat', [DiklatController::class, 'joindiklat']);
+  Route::post('/presensi-diklat', [PresensiDiklatController::class, 'store']);
 
   Route::post('/get-riwayat-izin', [IzinController::class, 'getriwayat']);
 

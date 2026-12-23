@@ -27,7 +27,7 @@ class DiklatController extends Controller
 
             $ext = StorageFileHelper::getExtensionFromMimeType($data->image->ext);
 
-            $data->path = env('URL_STORAGE') . $data->image->path;
+            $data->path = config('storage_server.public_url') . $data->image->path;
             $data->ext = $ext;
             unset($data->image);
 
@@ -224,7 +224,7 @@ class DiklatController extends Controller
                             "nama" => $item->diklat->image->nama ?? null,
                             "kategori_berkas_id" => $item->diklat->image->kategori_berkas_id ?? null,
                             "status_berkas_id" => $item->diklat->image->status_berkas_id ?? null,
-                            "path" => env('URL_STORAGE').($item->diklat->image->path ?? ''),
+                            "path" => config('storage_server.public_url').($item->diklat->image->path ?? ''),
                             "tgl_upload" => $item->diklat->image->tgl_upload ?? null,
                             "nama_file" => $item->diklat->image->nama_file ?? null,
                             "ext" => StorageFileHelper::getExtensionFromMimeType($item->diklat->image->ext) ?? null,
@@ -239,7 +239,7 @@ class DiklatController extends Controller
                             "nama" => $item->diklat->dokumen->nama ?? null,
                             "kategori_berkas_id" => $item->diklat->dokumen->kategori_berkas_id ?? null,
                             "status_berkas_id" => $item->diklat->dokumen->status_berkas_id ?? null,
-                            "path" => env('URL_STORAGE').($item->diklat->dokumen->path ?? ''),
+                            "path" => config('storage_server.public_url').($item->diklat->dokumen->path ?? ''),
                             "tgl_upload" => $item->diklat->dokumen->tgl_upload ?? null,
                             "nama_file" => $item->diklat->dokumen->nama_file ?? null,
                             "ext" => StorageFileHelper::getExtensionFromMimeType($item->diklat->dokumen->ext) ?? null,

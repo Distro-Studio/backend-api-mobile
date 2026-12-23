@@ -15,11 +15,15 @@ return [
   |
   */
 
-  'paths' => ['api/', 'sanctum/csrf-cookie'],
+  'paths' => ['api/*', 'sanctum/csrf-cookie'],
 
   'allowed_methods' => ['*'],
 
-  'allowed_origins' => ['https://192.168.0.20:4443/'],
+  // Origin tidak boleh berakhiran garis miring. Pisahkan dengan koma bila lebih dari satu
+  'allowed_origins' => array_map(
+    fn ($origin) => rtrim(trim($origin), '/'),
+    explode(',', env('CORS_ALLOWED_ORIGINS', 'https://192.168.0.20:4443'))
+  ),
 
   'allowed_origins_patterns' => [],
 

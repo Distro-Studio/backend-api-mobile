@@ -52,6 +52,14 @@ return [
     */
 
     'channels' => [
+        // Error dari frontend mobile (layar putih)
+        'client' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/client.log'),
+            'level' => 'debug',
+            'days' => 30,
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => ['single'],

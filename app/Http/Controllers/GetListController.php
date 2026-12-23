@@ -106,11 +106,14 @@ class GetListController extends Controller
   public function getpengumuman(Request $request)
   {
     try {
-      if ($request->limit == 0) {
-        $pengumuman = Pengumuman::whereJsonContains('user_id', Auth::user()->id)->where('tgl_mulai', '<=', Carbon::now())->where('tgl_berakhir', '>=', Carbon::now())->orderBy('created_at', 'desc')->get();
-      } else {
-        $pengumuman = Pengumuman::whereJsonContains('user_id', Auth::user()->id)->where('tgl_mulai', '<=', Carbon::now())->where('tgl_berakhir', '>=', Carbon::now())->orderBy('created_at', 'desc')->take($request->limit)->get();
-      }
+      $userId = Auth::user()->id;
+      $pengumuman = Pengumuman::untukUser($userId)
+        ->orderBy('created_at', 'desc')
+        ->when($request->limit > 0, fn($query) => $query->take($request->limit))
+        ->get();
+      $dibaca = DB::table('pengumuman_dibacas')->where('user_id', $userId)->pluck('pengumuman_id');
+      // Daftar penerima lain tidak perlu dilihat karyawan
+      $pengumuman->each(fn($item) => $item->setAttribute('is_read', $dibaca->contains($item->id) ? 1 : 0)->makeHidden('user_id'));
 
       if ($pengumuman->isEmpty()) {
         return response()->json(new WithoutDataResource(Response::HTTP_NOT_FOUND, 'Pengumuman tidak ditemukan'), Response::HTTP_NOT_FOUND);
@@ -120,6 +123,23 @@ class GetListController extends Controller
     } catch (\Exception $e) {
       return response()->json(new WithoutDataResource(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getMessage()), Response::HTTP_INTERNAL_SERVER_ERROR);
     }
+  }
+
+  public function bacapengumuman($id)
+  {
+    $pengumuman = Pengumuman::untukUser(Auth::user()->id)->find($id);
+    if (!$pengumuman) {
+      return response()->json(new WithoutDataResource(Response::HTTP_NOT_FOUND, 'Pengumuman tidak ditemukan'), Response::HTTP_NOT_FOUND);
+    }
+
+    DB::table('pengumuman_dibacas')->insertOrIgnore([
+      'pengumuman_id' => $pengumuman->id,
+      'user_id' => Auth::user()->id,
+      'created_at' => now(),
+      'updated_at' => now(),
+    ]);
+
+    return response()->json(new WithoutDataResource(Response::HTTP_OK, 'Pengumuman ditandai sudah dibaca'), Response::HTTP_OK);
   }
 
   public function getlistnotifikasi()
@@ -264,7 +284,8 @@ class GetListController extends Controller
         $today = now()->format('Y-m-d'); // Format tanggal hari ini
 
         $diklat = Diklat::where('kategori_diklat_id', 1)->where('status_diklat_id', 6)
-                    ->whereRaw("STR_TO_DATE(tgl_mulai, '%d-%m-%Y') >= ?", [$today])
+                    // Data baru tersimpan Y-m-d H:i:s, data lama d-m-Y
+                    ->whereRaw("(CASE WHEN SUBSTR(tgl_mulai, 5, 1) = '-' THEN SUBSTR(tgl_mulai, 1, 10) ELSE STR_TO_DATE(tgl_mulai, '%d-%m-%Y') END) >= ?", [$today])
                     ->with('image')
                     ->get();
 
@@ -276,7 +297,7 @@ class GetListController extends Controller
 
         $diklat->map(function($item){
             if($item->gambar != null){
-                $item->path = 'https://192.168.0.20/RskiSistem24/file-storage/public' . $item->image->path;
+                $item->path = config('storage_server.public_url') . $item->image->path;
                 $item->ext = StorageFileHelper::getExtensionFromMimeType($item->ext);
                 unset($item->image);
             }

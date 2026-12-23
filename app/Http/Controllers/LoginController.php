@@ -7,6 +7,7 @@ use App\Http\Resources\WithoutDataResource;
 use App\Models\DataKaryawan;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Models\UserDeviceToken;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
@@ -106,7 +107,7 @@ class LoginController extends Controller
             ];
 
             if($users->foto_profil) {
-                $users->fotoprofil->path = 'https://192.168.0.20/RskiSistem24/file-storage/public'.$users->fotoprofil->path;
+                $users->fotoprofil->path = config('storage_server.public_url').$users->fotoprofil->path;
             }
 
 
@@ -206,6 +207,10 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         try{
+            // Perangkat yang sudah logout tidak boleh menerima push milik karyawan ini lagi
+            if ($request->filled('device_token')) {
+                UserDeviceToken::where('user_id', $request->user()->id)->where('device_token', $request->device_token)->delete();
+            }
             $token = $request->user()->currentAccessToken()->delete();
             return response()->json(new WithoutDataResource(Response::HTTP_OK, 'Logout berhasil'), Response::HTTP_OK);
 

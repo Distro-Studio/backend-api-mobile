@@ -27,8 +27,8 @@ class PerubahannDataController extends Controller
       // }
       $fotprof = null;
       if(Auth::user()->foto_profil) {
-          Auth::user()->fotoprofil->path = 'https://192.168.0.20/RskiSistem24/file-storage/public'.Auth::user()->fotoprofil->path;
-          $fotprof = 'https://192.168.0.20/RskiSistem24/file-storage/public'.Auth::user()->fotoprofil->path;
+          Auth::user()->fotoprofil->path = config('storage_server.public_url').Auth::user()->fotoprofil->path;
+          $fotprof = config('storage_server.public_url').Auth::user()->fotoprofil->path;
       }
       $data = [
         'fotoprofil' => $fotprof,

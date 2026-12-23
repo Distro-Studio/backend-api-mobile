@@ -10,9 +10,9 @@ class StorageFileHelper
 {
     public static function uploadToServer(Request $request, $filename='File Upload', $filerequestname)
     {
-        $response = Http::asForm()->post('https://storage.sikarski.cloud/api/login',[
-            'username' => 'usermobilerski',
-            'password' => '12345678'
+        $response = Http::asForm()->post(config('storage_server.url') . '/api/login',[
+            'username' => config('storage_server.username'),
+            'password' => config('storage_server.password')
         ]);
         $logininfo = $response->json();
         $token = $logininfo['data']['token'];
@@ -20,7 +20,7 @@ class StorageFileHelper
 
         $responseupload = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->asMultipart()->post('https://storage.sikarski.cloud/api/upload',[
+        ])->asMultipart()->post(config('storage_server.url') . '/api/upload',[
             'filename' => $filename,
             'file' => fopen($file->getRealPath(), 'r'),
             'kategori' => 'Umum'
@@ -31,30 +31,30 @@ class StorageFileHelper
 
         $logout = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->post('https://storage.sikarski.cloud/api/logout');
+        ])->post(config('storage_server.url') . '/api/logout');
 
         return $dataupload;
     }
 
     public static function checkfile(Berkas $berkas)
     {
-        $response = Http::asForm()->post('https://storage.sikarski.cloud/api/login',[
-            'username' => 'usermobilerski',
-            'password' => '12345678'
+        $response = Http::asForm()->post(config('storage_server.url') . '/api/login',[
+            'username' => config('storage_server.username'),
+            'password' => config('storage_server.password')
         ]);
         $logininfo = $response->json();
         $token = $logininfo['data']['token'];
 
         $responseupload = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->asForm()->post('https://storage.sikarski.cloud/api/get-file',[
+        ])->asForm()->post(config('storage_server.url') . '/api/get-file',[
             'id_file' => $berkas->file_id,
         ]);
 
 
         $logout = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->post('https://storage.sikarski.cloud/api/logout');
+        ])->post(config('storage_server.url') . '/api/logout');
 
 
     }
@@ -63,16 +63,16 @@ class StorageFileHelper
         // dd($berkas->ext);
         // $berkasfile = Berkas::where('id', 5)->first();
         $ext = explode('/', $berkas->ext);
-        $response = Http::asForm()->post('https://storage.sikarski.cloud/api/login',[
-            'username' => 'usermobilerski',
-            'password' => '12345678'
+        $response = Http::asForm()->post(config('storage_server.url') . '/api/login',[
+            'username' => config('storage_server.username'),
+            'password' => config('storage_server.password')
         ]);
         $logininfo = $response->json();
         $token = $logininfo['data']['token'];
 
         $responseupload = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->asForm()->post('https://storage.sikarski.cloud/api/get-file',[
+        ])->asForm()->post(config('storage_server.url') . '/api/get-file',[
             'id_file' => $berkas->file_id,
         ]);
 
@@ -81,7 +81,7 @@ class StorageFileHelper
 
         $logout = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->post('https://storage.sikarski.cloud/api/logout');
+        ])->post(config('storage_server.url') . '/api/logout');
 
         if ($responseupload->successful()) {
             // Mengambil nama file dari header atau set default
@@ -104,16 +104,16 @@ class StorageFileHelper
     }
 
     public static function deleteFromServer(Berkas $berkas) {
-        $response = Http::asForm()->post('https://storage.sikarski.cloud/api/login',[
-            'username' => 'usermobilerski',
-            'password' => '12345678'
+        $response = Http::asForm()->post(config('storage_server.url') . '/api/login',[
+            'username' => config('storage_server.username'),
+            'password' => config('storage_server.password')
         ])->throw();
         $logininfo = $response->json();
         $token = $logininfo['data']['token'];
 
         $responseupload = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->asMultipart()->post('https://storage.sikarski.cloud/api/delete-file',[
+        ])->asMultipart()->post(config('storage_server.url') . '/api/delete-file',[
             'file_id' => $berkas->file_id,
         ])->throw();
 
@@ -122,7 +122,7 @@ class StorageFileHelper
 
         $logout = Http::withHeaders([
             'Authorization' => 'Bearer ' . $token,
-        ])->post('https://storage.sikarski.cloud/api/logout')->throw();
+        ])->post(config('storage_server.url') . '/api/logout')->throw();
 
         return $dataupload;
     }

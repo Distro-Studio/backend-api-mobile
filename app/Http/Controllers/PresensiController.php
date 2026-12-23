@@ -12,6 +12,7 @@ use App\Models\ActivityLog;
 use App\Models\Berkas;
 use App\Models\DataKaryawan;
 use App\Models\Jadwal;
+use App\Models\Lembur;
 use App\Models\LokasiKantor;
 use App\Models\NonShift;
 use App\Models\Presensi;
@@ -53,11 +54,16 @@ class PresensiController extends Controller
         // }
 
         $datakaryawan = DataKaryawan::where('user_id', Auth::user()->id)->with('unitkerja')->first();
-        if ($datakaryawan->unitkerja->jenis_karyawan == 1) {
+        $lembur = $this->lemburLuarJadwalHariIni();
+        if ($lembur) {
+            // Lembur di luar jadwal tidak dinilai terlambat dan tidak memengaruhi reward
+            $jadwalid = null;
+            $start = Carbon::now();
+        } elseif ($datakaryawan->unitkerja->jenis_karyawan == 1) {
             $today = Carbon::today();
             $yesterday = Carbon::yesterday();
             $now = Carbon::now();
-            // $jadwal = Jadwal::where('user_id', Auth::user()->id)->where('tgl_mulai', date('Y-m-d'))->with('shift')->first();
+            // $jadwal = Jadwal::where('user_id', Auth::user()->id)->where('tgl_mulai', Carbon::now()->format('Y-m-d'))->with('shift')->first();
             $jadwal = Jadwal::where('user_id', Auth::user()->id)
               ->where(function ($query) use ($today, $yesterday, $now) {
                   // Kondisi 1: Jadwal hari ini
@@ -80,8 +86,8 @@ class PresensiController extends Controller
               ->first();
 
 
-            // $jadwal = Jadwal::where('user_id', Auth::user()->id)->where('tgl_mulai', date('Y-m-d'))->with('shift')->first();
-            if (!$jadwal) {
+            // $jadwal = Jadwal::where('user_id', Auth::user()->id)->where('tgl_mulai', Carbon::now()->format('Y-m-d'))->with('shift')->first();
+            if (!$jadwal || !$jadwal->shift) {
                 return response()->json(new WithoutDataResource(Response::HTTP_NOT_FOUND, 'Jadwal tidak ditemukan'), Response::HTTP_NOT_FOUND);
             }
             $jadwalid = $jadwal->id;
@@ -129,7 +135,7 @@ class PresensiController extends Controller
         // $start = Carbon::createFromTimeString($jadwal->shift->jam_from, 'Asia/Jakarta');
         // $start = Carbon::createFromFormat('H:i:s', $jadwal->shift->jam_from, 'Asia/Jakarta');
         // $end = Carbon::createFromTimeString(date('H:i:s'), 'Asia/Jakarta');
-        $end = Carbon::now();
+        $end = $lembur ? $start : Carbon::now();
         // $start->locale('id');
         // $end->locale('id');
 
@@ -142,23 +148,12 @@ class PresensiController extends Controller
         // } else {
         //     $status = 'lebih awal';
         // }
-        $rwtpembatalan = null;
         if ($end->gt($start)) {
             $differenceInMinutes = $end->diffInMinutes($start);
             // $status = "Karyawan terlambat $differenceInMinutes menit.";
             $status = 2; // TERLAMBAT
             $isrewardbatal = 1;
 
-            try {
-                $rwtpembatalan = RiwayatPembatalanReward::create([
-                    'data_karyawan_id' => $datakaryawan->id,
-                    'tipe_pembatalan' => 'presensi',
-                    'tgl_pembatalan' => Carbon::now()->format('Y-m-d'),
-                    'keterangan' => 'Pembatalan reward presensi otomatis karena karyawan terlambat presensi ' . $differenceInMinutes . 'menit.',
-                ]);
-            } catch (\Exception $e) {
-                return response()->json(new WithoutDataResource(Response::HTTP_NOT_FOUND, 'Pembatalan reward gagal: ' . $e->getMessage()), Response::HTTP_NOT_FOUND);
-            }
         } elseif ($end->eq($start)) {
             $differenceInMinutes = 0;
             // $status = "Karyawan tepat waktu.";
@@ -192,7 +187,7 @@ class PresensiController extends Controller
 
         if ($distance <= $radius) {
 
-            $checkpresensi = Presensi::where('user_id', Auth::user()->id)->whereDate('created_at', date('Y-m-d'))->where('jam_keluar', NULL)->first();
+            $checkpresensi = Presensi::where('user_id', Auth::user()->id)->whereDate('created_at', Carbon::now()->format('Y-m-d'))->where('jam_keluar', NULL)->first();
 
             if($checkpresensi){
                 return response()->json(new DataResource(Response::HTTP_BAD_REQUEST, 'Presennsi sudah dilakukan sebelumnya', $checkpresensi), Response::HTTP_BAD_REQUEST);
@@ -209,7 +204,7 @@ class PresensiController extends Controller
                     'kategori_berkas_id' => 3,
                     'status_berkas_id' => 2,
                     'path' => $dataupload['path'],
-                    'tgl_upload' => date('Y-m-d'),
+                    'tgl_upload' => Carbon::now()->format('Y-m-d'),
                     'nama_file' => $dataupload['nama_file'],
                     'ext' => $dataupload['ext'],
                     'size' => $dataupload['size'],
@@ -220,7 +215,7 @@ class PresensiController extends Controller
                     'user_id' => Auth::user()->id,
                     'data_karyawan_id' => $datakaryawan->id,
                     'jadwal_id' => $jadwalid,
-                    'jam_masuk' => date('Y-m-d H:i:s'),
+                    'jam_masuk' => Carbon::now()->format('Y-m-d H:i:s'),
                     'lat' => $request->lat,
                     'long' => $request->long,
                     'foto_masuk' => $saveberkas->id,
@@ -229,24 +224,18 @@ class PresensiController extends Controller
                     'is_pembatalan_reward' => $isrewardbatal,
                 ]);
 
-                if($rwtpembatalan){
-                    $rwt = RiwayatPembatalanReward::where('id', $rwtpembatalan->id)->first();
-                    $rwt->presensi_id = $presensi->id;
-                    $rwt->save();
-                }
+                $lembur?->update(['presensi_id' => $presensi->id]);
 
-                $checkinTime = Carbon::now();
-                if($jadwalid) {
-                    $jadwalTime = Carbon::parse($jadwal->shift->jam_from);
-                    if ($checkinTime->greaterThan($jadwalTime)) {
-                        $datakaryawan->status_reward_presensi = 0;
-                        $datakaryawan->save();
-                    }
-                }else {
-                    if($checkinTime->greaterThan($jamMasuk)) {
-                        $datakaryawan->status_reward_presensi = 0;
-                        $datakaryawan->save();
-                    }
+                if ($isrewardbatal) {
+                    RiwayatPembatalanReward::create([
+                        'data_karyawan_id' => $datakaryawan->id,
+                        'presensi_id' => $presensi->id,
+                        'tipe_pembatalan' => 'presensi',
+                        'tgl_pembatalan' => Carbon::now()->format('Y-m-d'),
+                        'keterangan' => 'Pembatalan reward presensi otomatis karena karyawan terlambat presensi ' . $differenceInMinutes . ' menit.'
+                    ]);
+                    $datakaryawan->status_reward_presensi = 0;
+                    $datakaryawan->save();
                 }
 
                 $activity = ActivityLog::create([
@@ -302,7 +291,11 @@ class PresensiController extends Controller
             $yesterday = Carbon::yesterday();
             $now = Carbon::now();
             $datakaryawan = DataKaryawan::where('user_id', Auth::user()->id)->with('unitkerja')->first();
-            if($datakaryawan->unitkerja->jenis_karyawan == 1){
+            $lembur = $this->lemburLuarJadwalBerjalan();
+            if ($lembur) {
+                $checkpresensi = $lembur->presensi;
+                $outTime = null;
+            } elseif ($datakaryawan->unitkerja->jenis_karyawan == 1) {
                 $checkpresensi = Presensi::where('user_id', Auth::user()->id)
                     ->whereNull('jam_keluar')
                     ->whereHas('jadwal', function($query) use ($now) {
@@ -310,21 +303,14 @@ class PresensiController extends Controller
                             ->whereDate('tgl_selesai', '>=', $now);
                     })->with(['jadwal.shift'])
                     ->first();
-                $timetoout = $checkpresensi->jadwal->shift->jam_to;
-            }else {
-                $checkpresensi = Presensi::where('user_id', Auth::user()->id)->whereDate('created_at', date('Y-m-d'))->where('jam_keluar', NULL)->first();
-                $hari = [
-                    'Sunday' => 'Minggu',
-                    'Monday' => 'Senin',
-                    'Tuesday' => 'Selasa',
-                    'Wednesday' => 'Rabu',
-                    'Thursday' => 'Kamis',
-                    'Friday' => 'Jumat',
-                    'Saturday' => 'Sabtu',
-                  ];
-                $waktuSekarang = Carbon::now();
-                $nonshift = NonShift::where('nama', $hari[$waktuSekarang->isoFormat('dddd')])->first();
-                $timetoout = $nonshift->jam_to;
+                $jadwal = $checkpresensi?->jadwal;
+                // Shift malam selesai pada tgl_selesai, bukan pada hari presensi masuk
+                $outTime = $jadwal?->shift ? Carbon::parse($jadwal->tgl_selesai . ' ' . $jadwal->shift->jam_to) : null;
+            } else {
+                $checkpresensi = Presensi::where('user_id', Auth::user()->id)->whereDate('created_at', Carbon::now()->format('Y-m-d'))->where('jam_keluar', NULL)->first();
+                $hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][$now->dayOfWeek];
+                $nonshift = NonShift::where('nama', $hari)->first();
+                $outTime = $nonshift ? Carbon::parse($nonshift->jam_to) : null;
             }
 
             if(!$checkpresensi){
@@ -353,7 +339,7 @@ class PresensiController extends Controller
                 //     'nama' => Auth::user()->name,
                 //     'kategori' => 'System',
                 //     'path' => $dataupload['path'],
-                //     'tgl_upload' => date('Y-m-d'),
+                //     'tgl_upload' => Carbon::now()->format('Y-m-d'),
                 //     'nama_file' => $dataupload['nama_file'],
                 //     'ext' => $dataupload['ext'],
                 //     'size' => $dataupload['size'],
@@ -366,7 +352,7 @@ class PresensiController extends Controller
                     'kategori_berkas_id' => 3,
                     'status_berkas_id' => 2,
                     'path' => $dataupload['path'],
-                    'tgl_upload' => date('Y-m-d'),
+                    'tgl_upload' => Carbon::now()->format('Y-m-d'),
                     'nama_file' => $dataupload['nama_file'],
                     'ext' => $dataupload['ext'],
                     'size' => $dataupload['size'],
@@ -384,7 +370,7 @@ class PresensiController extends Controller
                     ]), Response::HTTP_NOT_ACCEPTABLE);
                 }
 
-                $time = date('Y-m-d H:i:s');
+                $time = Carbon::now()->format('Y-m-d H:i:s');
 
                 // $startTime = Carbon::parse($checkpresensi->jam_masuk);
                 // $endTime = Carbon::parse($time);
@@ -409,9 +395,8 @@ class PresensiController extends Controller
                 $checkpresensi->save();
 
                 $chekoutTime = Carbon::now();
-                $outTime = Carbon::parse($timetoout);
 
-                if($chekoutTime->lessThan($outTime)) {
+                if ($outTime && $chekoutTime->lessThan($outTime)) {
                     DataKaryawan::where('user_id', Auth::user()->id)->update(['status_reward_presensi' => 0]);
                     $isrewardbatal = 1;
 
@@ -445,6 +430,39 @@ class PresensiController extends Controller
             return response()->json(new WithoutDataResource(Response::HTTP_NOT_ACCEPTABLE, 'Anda diluar radius kantor'), Response::HTTP_NOT_ACCEPTABLE);
         }
 
+    }
+
+    /** Lembur luar jadwal hari ini yang belum diabsen, setelah jadwal reguler (bila ada) selesai diabsen. */
+    private function lemburLuarJadwalHariIni(): ?Lembur
+    {
+        $lembur = Lembur::where('user_id', Auth::id())
+            ->where('tipe_lembur', 'luar_jadwal')
+            ->where('tgl_pengajuan', Carbon::now()->format('d-m-Y'))
+            ->whereNull('presensi_id')
+            ->orderBy('jam_mulai')
+            ->first();
+        if (!$lembur) {
+            return null;
+        }
+
+        $jadwalBelumDiabsen = Jadwal::where('user_id', Auth::id())
+            ->whereDate('tgl_mulai', Carbon::today())
+            ->whereHas('shift')
+            ->whereDoesntHave('presensi')
+            ->exists();
+
+        // Datang lebih dekat ke jam lembur berarti absen untuk lembur, selain itu untuk jadwal reguler
+        return $jadwalBelumDiabsen && Carbon::now()->lt(Carbon::parse($lembur->jam_mulai)->subHour()) ? null : $lembur;
+    }
+
+    private function lemburLuarJadwalBerjalan(): ?Lembur
+    {
+        return Lembur::where('user_id', Auth::id())
+            ->where('tipe_lembur', 'luar_jadwal')
+            ->whereHas('presensi', fn($query) => $query->whereNull('jam_keluar')->where('jam_masuk', '>=', Carbon::now()->subDay()->format('Y-m-d H:i:s')))
+            ->with('presensi')
+            ->latest('id')
+            ->first();
     }
 
     public function getactivity(Request $request)
@@ -538,7 +556,7 @@ class PresensiController extends Controller
             $fotoMasukBerkas = Berkas::where('id', $presensiHariIni->foto_masuk)->first();
             $fotoKeluarBerkas = Berkas::where('id', $presensiHariIni->foto_keluar)->first();
 
-            $baseUrl = env('STORAGE_SERVER_DOMAIN'); // Ganti dengan URL domain Anda
+            $baseUrl = config('storage_server.public_url'); // Ganti dengan URL domain Anda
 
             $fotoMasukExt = $fotoMasukBerkas ? StorageFileHelper::getExtensionFromMimeType($fotoMasukBerkas->ext) : null;
             $fotoMasukUrl = $fotoMasukBerkas ? $baseUrl . $fotoMasukBerkas->path : null;
@@ -589,7 +607,7 @@ class PresensiController extends Controller
                             'id' => $presensiHariIni->jadwal->id,
                             'tgl_mulai' => $presensiHariIni->jadwal->tgl_mulai,
                             'tgl_selesai' => $presensiHariIni->jadwal->tgl_selesai,
-                            'shift' => $presensiHariIni->jadwal->shifts,
+                            'shift' => $presensiHariIni->jadwal->shift,
                         ] : null,
                         'jadwal_non_shift' => $jadwalNonShift ? [
                             'id' => $jadwalNonShift->id,
@@ -620,7 +638,7 @@ class PresensiController extends Controller
                             'file_id' => $fotoMasukBerkas->file_id,
                             'nama' => $fotoMasukBerkas->nama,
                             'nama_file' => $fotoMasukBerkas->nama_file,
-                            'path' => 'https://192.168.0.20/RskiSistem24/file-storage/public'.$fotoMasukUrl,
+                            'path' => $fotoMasukUrl,
                             'ext' => $fotoMasukBerkas->ext,
                             'size' => $fotoMasukBerkas->size,
                         ] : null,
@@ -630,7 +648,7 @@ class PresensiController extends Controller
                             'file_id' => $fotoKeluarBerkas->file_id,
                             'nama' => $fotoKeluarBerkas->nama,
                             'nama_file' => $fotoKeluarBerkas->nama_file,
-                            'path' => 'https://192.168.0.20/RskiSistem24/file-storage/public'.$fotoKeluarUrl,
+                            'path' => $fotoKeluarUrl,
                             'ext' => $fotoKeluarBerkas->ext,
                             'size' => $fotoKeluarBerkas->size,
                         ] : null,

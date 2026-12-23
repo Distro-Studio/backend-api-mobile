@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\DataResource;
 use App\Http\Resources\WithoutDataResource;
-use App\Models\Lembur;
 use App\Models\Notifikasi;
 use App\Models\TukarJadwal;
 use Illuminate\Http\Request;
@@ -17,7 +16,8 @@ class CountController extends Controller
     {
         try {
             $tukar = TukarJadwal::where('user_pengajuan', Auth::user()->id)->where('status_penukaran_id', 1)->count();
-            $lembur = Lembur::where('user_id', Auth::user()->id)->where('status_lembur_id', 1)->count();
+            // Lembur ditetapkan admin tanpa tahap persetujuan, jadi tidak ada yang berstatus menunggu
+            $lembur = 0;
             $home = 0;
             $home = $tukar+$lembur;
             $notifikasi = Notifikasi::where('user_id', Auth::user()->id)->where('is_read', 0)->count();

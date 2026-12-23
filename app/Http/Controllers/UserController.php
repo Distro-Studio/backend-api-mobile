@@ -96,7 +96,7 @@ class UserController extends Controller
     }
 
     if($user->foto_profil) {
-      $user->fotoprofil->path = 'https://192.168.0.20/RskiSistem24/file-storage/public'.$user->fotoprofil->path;
+      $user->fotoprofil->path = config('storage_server.public_url').$user->fotoprofil->path;
     }
 
     return response()->json([
