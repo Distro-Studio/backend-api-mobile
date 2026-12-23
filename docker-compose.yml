@@ -1,0 +1,59 @@
+# STAGING. Production tidak memakai file ini. Jalankan backend-api-web lebih dulu.
+# Panduan: "Staging dengan Docker" di backend-api-web/INSTALL.md
+# Dokploy: isi tab Environment, lalu Deploy.
+# Manual: docker compose --env-file docker/staging.env up -d --build
+#   --env-file wajib: tanpa itu Docker membaca .env repo, yang bisa berisi nilai production.
+name: sika-mobile
+
+services:
+  sika-api-mobile:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: sika-staging-api-mobile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SIKA_PORT_API_MOBILE:-8001}:80"
+    volumes:
+      - storage:/var/www/html/storage
+    networks: [sika-staging]
+    environment:
+      APP_NAME: SIKA Staging
+      APP_ENV: staging
+      APP_KEY: ${SIKA_APP_KEY:?belum diisi di Environment Dokploy atau docker/staging.env}
+      APP_DEBUG: "${SIKA_APP_DEBUG:-false}"
+      APP_URL: ${SIKA_URL_KARYAWAN:-https://${SIKA_HOST:-localhost}:${SIKA_PORT_KARYAWAN:-3443}}
+      FRONTEND_URL: ${SIKA_URL_KARYAWAN:-https://${SIKA_HOST:-localhost}:${SIKA_PORT_KARYAWAN:-3443}}
+      SANCTUM_STATEFUL_DOMAINS: sanctum.invalid
+      LOG_CHANNEL: stack
+      DB_CONNECTION: mysql
+      DB_HOST: sika-db
+      DB_PORT: 3306
+      DB_DATABASE: sika
+      DB_USERNAME: sika
+      DB_PASSWORD: ${SIKA_DB_PASSWORD:?belum diisi di Environment Dokploy atau docker/staging.env}
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      FILESYSTEM_DISK: local
+      # Semua email ditahan di Mailpit, tidak ada yang terkirim ke karyawan
+      MAIL_MAILER: smtp
+      MAIL_HOST: sika-mailpit
+      MAIL_PORT: 1025
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
+      MAIL_ENCRYPTION: ""
+      MAIL_FROM_ADDRESS: staging@sika.test
+      MAIL_FROM_NAME: SIKA Staging
+      # Alamat bawaan di config menunjuk production, jadi selalu diisi di sini
+      STORAGE_API_URL: ${SIKA_STORAGE_API_URL:-http://storage.invalid}
+      STORAGE_PUBLIC_URL: ${SIKA_STORAGE_PUBLIC_URL:-http://storage.invalid}
+      USERNAME_STORAGE: ${SIKA_STORAGE_USERNAME:-}
+      PASSWORD_STORAGE: ${SIKA_STORAGE_PASSWORD:-}
+
+volumes:
+  storage:
+
+networks:
+  sika-staging:
+    external: true

@@ -15,14 +15,16 @@ return [
   |
   */
 
-  'paths' => ['api/*', 'sanctum/csrf-cookie'],
+  // Header CORS sudah dikirim oleh public/.htaccess. Dua header membuat browser menolak semua respons,
+  // jadi Laravel baru ikut mengirim bila CORS_ALLOWED_ORIGINS diisi (untuk server tanpa .htaccess).
+  'paths' => env('CORS_ALLOWED_ORIGINS') ? ['api/*', 'sanctum/csrf-cookie'] : [],
 
   'allowed_methods' => ['*'],
 
   // Origin tidak boleh berakhiran garis miring. Pisahkan dengan koma bila lebih dari satu
   'allowed_origins' => array_map(
     fn ($origin) => rtrim(trim($origin), '/'),
-    explode(',', env('CORS_ALLOWED_ORIGINS', 'https://192.168.0.20:4443'))
+    explode(',', env('CORS_ALLOWED_ORIGINS', ''))
   ),
 
   'allowed_origins_patterns' => [],
