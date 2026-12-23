@@ -13,7 +13,7 @@ services:
     image: sika-staging-api-mobile
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${SIKA_PORT_API_MOBILE:-8001}:80"
+      - "3103:80"
     volumes:
       - storage:/var/www/html/storage
     networks: [sika-staging]
@@ -23,7 +23,7 @@ services:
       APP_KEY: ${SIKA_APP_KEY:?belum diisi di Environment Dokploy atau docker/staging.env}
       APP_DEBUG: "${SIKA_APP_DEBUG:-false}"
       APP_URL: ${SIKA_URL_API_MOBILE:-https://backendhrismobile.exium.web.id}
-      FRONTEND_URL: ${SIKA_URL_KARYAWAN:-https://${SIKA_HOST:-localhost}:${SIKA_PORT_KARYAWAN:-3443}}
+      FRONTEND_URL: ${SIKA_URL_KARYAWAN:-http://localhost:3101}
       # Frontend berada di domain lain. Login memakai token, bukan cookie
       CORS_ALLOWED_ORIGINS: "*"
       SANCTUM_STATEFUL_DOMAINS: sanctum.invalid
